@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Remp.DataAccess.Data;
+using Remp.Models.Entities;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,7 +14,24 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddDbContext<RempDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("RempDb")));
 
+builder.Services.AddIdentity<User, IdentityRole>()
+    .AddEntityFrameworkStores<RempDbContext>();
+
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+    string[] roles = { "Agent", "PhotographyCompany" };
+
+    foreach (var role in roles)
+    {
+        if (!await roleManager.RoleExistsAsync(role))
+        {
+            await roleManager.CreateAsync(new IdentityRole(role));
+        }
+    }
+}
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
