@@ -1,0 +1,7 @@
+using Remp.Service.DTOs;
+namespace Remp.Service.Interfaces;
+
+public interface IAuthService
+{
+    Task<RegisterResponseDto> RegisterAsync(RegisterRequestDto dto);
+}
