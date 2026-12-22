@@ -34,7 +34,6 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddValidatorsFromAssemblyContaining<RegisterRequestDtoValidator>();
 builder.Services.AddAutoMapper(cfg => { }, typeof(AuthMappingProfile));
 
-
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
@@ -47,6 +46,36 @@ using (var scope = app.Services.CreateScope())
         if (!await roleManager.RoleExistsAsync(role))
         {
             await roleManager.CreateAsync(new IdentityRole(role));
+        }
+    }
+
+    // Seed a test photography company account (A1): no API exists to create one
+    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+    var companyEmail = app.Configuration["SeedCompany:Email"];
+    var companyPassword = app.Configuration["SeedCompany:Password"];
+
+    if (!string.IsNullOrEmpty(companyEmail) && !string.IsNullOrEmpty(companyPassword)
+        && await userManager.FindByEmailAsync(companyEmail) is null)
+    {
+        var company = new User
+        {
+            UserName = companyEmail,
+            Email = companyEmail,
+            PhotographyCompany = new PhotographyCompany
+            {
+                PhotographyCompanyName = "Demo Photography"
+            }
+        };
+
+        var result = await userManager.CreateAsync(company, companyPassword);
+        if (result.Succeeded)
+        {
+            await userManager.AddToRoleAsync(company, "PhotographyCompany");
+        }
+        else
+        {
+            app.Logger.LogWarning("Seeding the company account failed: {Errors}",
+                string.Join(" ", result.Errors.Select(e => e.Description)));
         }
     }
 }
