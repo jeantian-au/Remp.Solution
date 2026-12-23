@@ -29,6 +29,11 @@ public class ExceptionHandlingMiddleware
             _logger.LogWarning(ex, "BadRequest exception");
             await WriteErrorResponseAsync(context, StatusCodes.Status400BadRequest, ex.Message);
         }
+        catch (UnauthorizedException ex)
+        {
+            _logger.LogWarning(ex, "Unauthorized");
+            await WriteErrorResponseAsync(context, StatusCodes.Status401Unauthorized, ex.Message);
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Unexpected error occurred.");
