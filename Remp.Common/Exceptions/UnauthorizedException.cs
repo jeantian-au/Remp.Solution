@@ -1,5 +1,3 @@
-using System;
-
 namespace Remp.Common.Exceptions;
 
 public class UnauthorizedException : Exception
