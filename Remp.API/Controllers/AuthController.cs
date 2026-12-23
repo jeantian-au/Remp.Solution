@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Remp.Service.DTOs;
 using Remp.Service.Interfaces;
 using Remp.Common.Responses;
+using MongoDB.Driver;
 
 namespace Remp.API.Controllers
 {
@@ -27,6 +28,19 @@ namespace Remp.API.Controllers
                 Data = data
             };
             return StatusCode(StatusCodes.Status201Created, response);
+        }
+
+        [HttpPost("login")]
+        public async Task<IActionResult> Login(LoginRequestDto dto)
+        {
+            var data = await _authService.LoginAsync(dto);
+            var response = new ApiResponse<LoginResponseDto>
+            {
+                Success = true,
+                Message = "Login successful.",
+                Data = data
+            };
+            return Ok(response);
         }
     }
 }
