@@ -5,6 +5,11 @@ using Remp.Service.DTOs;
 using Remp.Service.Interfaces;
 using Remp.Models.Entities;
 using Remp.Common.Exceptions;
+using Remp.Repository.Interfaces;
+using DnsClient.Internal;
+using Remp.DataAccess.Collections;
+using Microsoft.Extensions.Logging;
+
 namespace Remp.Service.Services;
 
 public class AuthService : IAuthService
@@ -13,17 +18,23 @@ public class AuthService : IAuthService
     private readonly IValidator<RegisterRequestDto> _registerValidator;
     private readonly IValidator<LoginRequestDto> _loginValidator;
     private readonly IMapper _mapper;
-
     private readonly ITokenService _tokenService;
+    private readonly IAuditLogRepository _auditLog;
+    private readonly ILogger<AuthService> _Logger;
 
     public AuthService(UserManager<User> userManager, IValidator<RegisterRequestDto> registerValidator,
-                    IMapper mapper, IValidator<LoginRequestDto> loginValidator, ITokenService tokenService)
+                    IMapper mapper, IValidator<LoginRequestDto> loginValidator, ITokenService tokenService,
+                    IAuditLogRepository auditLog, ILogger<AuthService> logger)
+
     {
         _userManager = userManager;
         _registerValidator = registerValidator;
         _loginValidator = loginValidator;
         _tokenService = tokenService;
         _mapper = mapper;
+        _auditLog = auditLog;
+        _Logger = logger;
+
     }
 
     public async Task<RegisterResponseDto> RegisterAsync(RegisterRequestDto dto)
@@ -61,6 +72,7 @@ public class AuthService : IAuthService
         }
 
         await _userManager.AddToRoleAsync(user, "Agent");
+        await LogActivityAsync(user.Id, user.Email!, "Registered");
 
         return _mapper.Map<RegisterResponseDto>(user);
     }
@@ -75,11 +87,14 @@ public class AuthService : IAuthService
         var user = await _userManager.FindByEmailAsync(dto.Email);
         if (user == null || user.IsDeleted || !await _userManager.CheckPasswordAsync(user, dto.Password))
         {
+            await LogActivityAsync(user?.Id, dto.Email, "LoginFailed");
             throw new UnauthorizedException("Invalid email or password.");
         }
 
         var roles = await _userManager.GetRolesAsync(user);
         var (token, expiresAt) = _tokenService.CreateToken(user, roles);
+
+        await LogActivityAsync(user.Id, user.Email!, "LoginSuccess");
 
         return new LoginResponseDto
         {
@@ -89,6 +104,23 @@ public class AuthService : IAuthService
             Email = user.Email!,
             Role = roles.FirstOrDefault() ?? string.Empty
         };
+    }
+    public async Task LogActivityAsync(string? userId, string email, string action, string? detail = null)
+    {
+        try
+        {
+            await _auditLog.LogUserActivityAsync(new UserActivityLog
+            {
+                UserId = userId,
+                Email = email,
+                Action = action,
+                Detail = detail
+            });
+        }
+        catch (Exception ex)
+        {
+            _Logger.LogWarning(ex, "Failed to write audit log for {Action}", action);
+        }
     }
 }
 

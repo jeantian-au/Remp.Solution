@@ -13,6 +13,9 @@ using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using Remp.Common.Responses;
 using Microsoft.OpenApi;
+using MongoDB.Driver;
+using Remp.Repository.Interfaces;
+using Remp.Repository.Repositories;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -97,6 +100,15 @@ builder.Services.AddAuthentication(options =>
 
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserService, UserService>();
+
+var mongoConnection = builder.Configuration.GetConnectionString("MongoDb")
+    ?? throw new InvalidOperationException("ConnectionStrings:MOngoDb is missing. Set it with dotnet user-secrets.");
+
+builder.Services.AddSingleton<IMongoClient>(new MongoClient(mongoConnection));
+builder.Services.AddSingleton(sp =>
+    sp.GetRequiredService<IMongoClient>().GetDatabase(builder.Configuration["MongoDb:DatabaseName"]));
+builder.Services.AddScoped<IAuditLogRepository, AuditLogRepository>();
+
 builder.Services.AddValidatorsFromAssemblyContaining<RegisterRequestDtoValidator>();
 builder.Services.AddAutoMapper(cfg => { }, typeof(AuthMappingProfile));
 
