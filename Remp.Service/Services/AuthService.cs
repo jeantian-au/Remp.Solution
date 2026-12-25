@@ -9,7 +9,6 @@ using Remp.Repository.Interfaces;
 using DnsClient.Internal;
 using Remp.DataAccess.Collections;
 using Microsoft.Extensions.Logging;
-
 namespace Remp.Service.Services;
 
 public class AuthService : IAuthService
@@ -17,24 +16,26 @@ public class AuthService : IAuthService
     private readonly UserManager<User> _userManager;
     private readonly IValidator<RegisterRequestDto> _registerValidator;
     private readonly IValidator<LoginRequestDto> _loginValidator;
+    private readonly IValidator<ChangePasswordRequestDto> _changePasswordValidator;
     private readonly IMapper _mapper;
     private readonly ITokenService _tokenService;
     private readonly IAuditLogRepository _auditLog;
     private readonly ILogger<AuthService> _Logger;
 
     public AuthService(UserManager<User> userManager, IValidator<RegisterRequestDto> registerValidator,
-                    IMapper mapper, IValidator<LoginRequestDto> loginValidator, ITokenService tokenService,
+                    IMapper mapper, IValidator<LoginRequestDto> loginValidator,
+                    IValidator<ChangePasswordRequestDto> changePasswordValidator, ITokenService tokenService,
                     IAuditLogRepository auditLog, ILogger<AuthService> logger)
 
     {
         _userManager = userManager;
         _registerValidator = registerValidator;
         _loginValidator = loginValidator;
+        _changePasswordValidator = changePasswordValidator;
         _tokenService = tokenService;
         _mapper = mapper;
         _auditLog = auditLog;
         _Logger = logger;
-
     }
 
     public async Task<RegisterResponseDto> RegisterAsync(RegisterRequestDto dto)
@@ -121,6 +122,27 @@ public class AuthService : IAuthService
         {
             _Logger.LogWarning(ex, "Failed to write audit log for {Action}", action);
         }
+    }
+
+    public async Task ChangePasswordAsync(string userId, ChangePasswordRequestDto dto)
+    {
+        var validation = await _changePasswordValidator.ValidateAsync(dto);
+        if (!validation.IsValid)
+        {
+            throw new BadRequestException(string.Join(" ", validation.Errors.Select(e => e.ErrorMessage)));
+        }
+        var user = await _userManager.FindByIdAsync(userId);
+        if (user == null || user.IsDeleted)
+        {
+            throw new NotFoundException("User not found.");
+        }
+        var result = await _userManager.ChangePasswordAsync(user, dto.CurrentPassword, dto.NewPassword);
+        if (!result.Succeeded)
+        {
+            await LogActivityAsync(user.Id, user.Email!, "PasswordChangeFailed");
+            throw new BadRequestException(string.Join(" ", result.Errors.Select(e => e.Description)));
+        }
+        await LogActivityAsync(user.Id, user.Email!, "PasswordChanged");
     }
 }
 
