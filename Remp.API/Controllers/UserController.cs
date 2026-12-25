@@ -15,9 +15,11 @@ namespace Remp.API.Controllers
     public class UserController : ControllerBase
     {
         private readonly IUserService _userService;
-        public UserController(IUserService userService)
+        private readonly IAuthService _authService;
+        public UserController(IUserService userService, IAuthService authService)
         {
             _userService = userService;
+            _authService = authService;
         }
 
         [HttpGet("me")]
@@ -46,6 +48,21 @@ namespace Remp.API.Controllers
                 Success = true,
                 Message = "All users profile retrieved.",
                 Data = data
+            };
+            return Ok(response);
+        }
+
+        [HttpPut("me/password")]
+        public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequestDto dto)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? throw new UnauthorizedException("Invalid Token.");
+
+            await _authService.ChangePasswordAsync(userId, dto);
+            var response = new ApiResponse<object>
+            {
+                Success = true,
+                Message = "Password changed successfully.",
             };
             return Ok(response);
         }
