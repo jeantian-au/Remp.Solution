@@ -5,6 +5,7 @@ using Remp.Service.DTOs;
 using Remp.Service.Interfaces;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
+using Remp.Common.Pagination;
 
 namespace Remp.API.Controllers
 {
@@ -30,6 +31,20 @@ namespace Remp.API.Controllers
             {
                 Success = true,
                 Message = "User profile retrieved.",
+                Data = data
+            };
+            return Ok(response);
+        }
+
+        [HttpGet]
+        [Authorize(Roles = "PhotographyCompany")]
+        public async Task<IActionResult> GetAll([FromQuery] PaginationQuery query)
+        {
+            var data = await _userService.GetUsersAsync(query);
+            var response = new ApiResponse<PagedResult<UserProfileResponseDto>>
+            {
+                Success = true,
+                Message = "All users profile retrieved.",
                 Data = data
             };
             return Ok(response);
