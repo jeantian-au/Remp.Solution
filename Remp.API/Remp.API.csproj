@@ -17,10 +17,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Controllers/" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="../Remp.Common/Remp.Common.csproj" />
     <ProjectReference Include="../Remp.Service/Remp.Service.csproj" />
   </ItemGroup>
