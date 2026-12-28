@@ -1,3 +1,4 @@
+using Remp.Common.Pagination;
 using Remp.Service.DTOs;
 
 namespace Remp.Service.Interfaces;
@@ -6,4 +7,5 @@ public interface IListingCaseService
 {
     Task<ListingCaseResponseDto> CreateAsync(string userId, CreateListingCaseRequestDto dto);
     Task<ListingCaseDetailsResponseDto> GetByIdAsync(int id, string userId, string role);
+    Task<PagedResult<ListingCaseResponseDto>> GetListAsync(PaginationQuery query, string userId, string role);
 }
