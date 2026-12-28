@@ -14,6 +14,11 @@ namespace Remp.API.Controllers;
 public class ListingCasesController : ControllerBase
 {
     private readonly IListingCaseService _listingCaseService;
+    private string CurrentUserId =>
+    User.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new UnauthorizedException("Invalid token.");
+
+    private string CurrentRole =>
+    User.FindFirstValue(ClaimTypes.Role) ?? throw new UnauthorizedException("Invalid token.");
     public ListingCasesController(IListingCaseService listingCaseService)
     {
         _listingCaseService = listingCaseService;
@@ -23,17 +28,28 @@ public class ListingCasesController : ControllerBase
     [Authorize(Roles = "PhotographyCompany")]
     public async Task<IActionResult> Create([FromBody] CreateListingCaseRequestDto dto)
     {
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)
-        ?? throw new UnauthorizedException("Invalid token.");
-
-        var data = await _listingCaseService.CreateAsync(userId, dto);
+        var data = await _listingCaseService.CreateAsync(CurrentUserId, dto);
         var response = new ApiResponse<ListingCaseResponseDto>
         {
             Success = true,
             Message = "Listing Created.",
             Data = data
         };
-        return StatusCode(StatusCodes.Status201Created, response);
+        return CreatedAtAction(nameof(GetById), new { id = data.Id }, response);
+    }
+
+    [HttpGet("{id:int}")]
+    [Authorize(Roles = "PhotographyCompany,Agent")]
+    public async Task<IActionResult> GetById(int id)
+    {
+        var data = await _listingCaseService.GetByIdAsync(id, CurrentUserId, CurrentRole);
+        var response = new ApiResponse<ListingCaseDetailsResponseDto>
+        {
+            Success = true,
+            Message = "Listing case retrieved.",
+            Data = data
+        };
+        return Ok(response);
     }
 
 }

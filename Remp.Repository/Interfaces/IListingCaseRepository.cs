@@ -8,4 +8,5 @@ public interface IListingCaseRepository
     IQueryable<ListingCase> Query();
     Task AddAsync(ListingCase listingCase);
     Task SaveChangesAsync();
+    Task<ListingCase?> GetDetailsByIdAsync(int id);
 }

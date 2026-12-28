@@ -49,6 +49,21 @@ public class ListingCaseService : IListingCaseService
         return _mapper.Map<ListingCaseResponseDto>(listingCase);
     }
 
+    public async Task<ListingCaseDetailsResponseDto> GetByIdAsync(int id, string userId, string role)
+    {
+        var listingCase = await _listingCaseRepository.GetDetailsByIdAsync(id);
+        if (listingCase is null || !CanView(listingCase, userId, role))
+        {
+            throw new NotFoundException($"Listing case {id} not found.");
+        }
+        return _mapper.Map<ListingCaseDetailsResponseDto>(listingCase);
+    }
+
+    private static bool CanView(ListingCase listingCase, string userId, string role) =>
+        role == "PhotographyCompany"
+            ? listingCase.UserId == userId
+            : listingCase.AgentListingCases.Any(a => a.AgentId == userId);
+
     private async Task LogCaseHistoryAsync(int listingCaseId, string operatorId, string action, string? detail = null)
     {
         try
