@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Remp.Common.Exceptions;
+using Remp.Common.Pagination;
 using Remp.Common.Responses;
 using Remp.Service.DTOs;
 using Remp.Service.Interfaces;
@@ -47,6 +48,20 @@ public class ListingCasesController : ControllerBase
         {
             Success = true,
             Message = "Listing case retrieved.",
+            Data = data
+        };
+        return Ok(response);
+    }
+
+    [HttpGet]
+    [Authorize(Roles = "PhotographyCompany,Agent")]
+    public async Task<IActionResult> GetList([FromQuery] PaginationQuery query)
+    {
+        var data = await _listingCaseService.GetListAsync(query, CurrentUserId, CurrentRole);
+        var response = new ApiResponse<PagedResult<ListingCaseResponseDto>>
+        {
+            Success = true,
+            Message = "Listing cases retrieved.",
             Data = data
         };
         return Ok(response);

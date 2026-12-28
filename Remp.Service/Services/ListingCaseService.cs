@@ -8,6 +8,8 @@ using Remp.Models.Enums;
 using Remp.Repository.Interfaces;
 using Remp.Service.DTOs;
 using Remp.Service.Interfaces;
+using Remp.Common.Pagination;
+using Microsoft.EntityFrameworkCore;
 
 namespace Remp.Service.Services;
 
@@ -18,16 +20,18 @@ public class ListingCaseService : IListingCaseService
     private readonly IValidator<CreateListingCaseRequestDto> _createValidator;
     private readonly IMapper _mapper;
     private readonly ILogger<ListingCaseService> _logger;
+    private readonly IValidator<PaginationQuery> _paginationValidator;
 
     public ListingCaseService(IListingCaseRepository listingCaseRepository, IAuditLogRepository auditLog,
         IValidator<CreateListingCaseRequestDto> createValidator, IMapper mapper,
-        ILogger<ListingCaseService> logger)
+        ILogger<ListingCaseService> logger, IValidator<PaginationQuery> paginationValidator)
     {
         _listingCaseRepository = listingCaseRepository;
         _auditLog = auditLog;
         _createValidator = createValidator;
         _mapper = mapper;
         _logger = logger;
+        _paginationValidator = paginationValidator;
     }
 
     public async Task<ListingCaseResponseDto> CreateAsync(string userId, CreateListingCaseRequestDto dto)
@@ -80,6 +84,35 @@ public class ListingCaseService : IListingCaseService
         {
             _logger.LogWarning(ex, "Failed to write case history for {action}", action);
         }
+    }
+
+    public async Task<PagedResult<ListingCaseResponseDto>> GetListAsync(PaginationQuery query, string userId, string role)
+    {
+        var validation = await _paginationValidator.ValidateAsync(query);
+        if (!validation.IsValid)
+        {
+            throw new BadRequestException(string.Join(" ", validation.Errors.Select(e => e.ErrorMessage)));
+        }
+        var listings = _listingCaseRepository.Query();
+        listings = role == "PhotographyCompany"
+            ? listings.Where(l => l.UserId == userId)
+            : listings.Where(l => l.AgentListingCases.Any(a => a.AgentId == userId));
+
+        var totalCount = await listings.CountAsync();
+        var pageItems = await listings
+            .OrderByDescending(l => l.CreatedAt)
+            .ThenByDescending(l => l.Id)
+            .Skip((query.Page - 1) * query.PageSize)
+            .Take(query.PageSize)
+            .ToListAsync();
+
+        return new PagedResult<ListingCaseResponseDto>
+        {
+            Items = _mapper.Map<List<ListingCaseResponseDto>>(pageItems),
+            Page = query.Page,
+            PageSize = query.PageSize,
+            TotalCount = totalCount
+        };
     }
 
 }
