@@ -24,4 +24,10 @@ public class ListingCaseRepository : IListingCaseRepository
     public Task SaveChangesAsync() =>
         _context.SaveChangesAsync();
 
+    public Task<ListingCase?> GetDetailsByIdAsync(int id) =>
+        _context.ListingCases
+            .Include(l => l.MediaAssets.Where(m => !m.IsDeleted))
+            .Include(l => l.AgentListingCases).ThenInclude(a => a.Agent)
+            .FirstOrDefaultAsync(l => l.Id == id && !l.IsDeleted);
+
 }
