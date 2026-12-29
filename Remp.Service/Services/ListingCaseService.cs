@@ -140,4 +140,21 @@ public class ListingCaseService : IListingCaseService
         return _mapper.Map<ListingCaseResponseDto>(listingCase);
     }
 
+    public async Task DeleteAsync(int id, string userId)
+    {
+        var listingCase = await _listingCaseRepository.GetDetailsByIdAsync(id);
+        if (listingCase is null || listingCase.UserId != userId)
+        {
+            throw new NotFoundException($"Listing case {id} not found.");
+        }
+
+        listingCase.IsDeleted = true;
+        foreach (var media in listingCase.MediaAssets)
+        {
+            media.IsDeleted = true;
+        }
+        await _listingCaseRepository.SaveChangesAsync();
+        await LogCaseHistoryAsync(id, userId, "Deleted");
+    }
+
 }
