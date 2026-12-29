@@ -81,5 +81,18 @@ public class ListingCasesController : ControllerBase
         return Ok(response);
     }
 
+    [HttpDelete("{id:int}")]
+    [Authorize(Roles = "PhotographyCompany")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        await _listingCaseService.DeleteAsync(id, CurrentUserId);
+        var response = new ApiResponse<object>
+        {
+            Success = true,
+            Message = "Listing case deleted."
+        };
+        return Ok(response);
+    }
+
 }
 
