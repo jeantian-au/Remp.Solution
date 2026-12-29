@@ -21,10 +21,12 @@ public class ListingCaseService : IListingCaseService
     private readonly IMapper _mapper;
     private readonly ILogger<ListingCaseService> _logger;
     private readonly IValidator<PaginationQuery> _paginationValidator;
+    private readonly IValidator<UpdateListingCaseRequestDto> _updateValidator;
 
     public ListingCaseService(IListingCaseRepository listingCaseRepository, IAuditLogRepository auditLog,
         IValidator<CreateListingCaseRequestDto> createValidator, IMapper mapper,
-        ILogger<ListingCaseService> logger, IValidator<PaginationQuery> paginationValidator)
+        ILogger<ListingCaseService> logger, IValidator<PaginationQuery> paginationValidator,
+        IValidator<UpdateListingCaseRequestDto> updateValidator)
     {
         _listingCaseRepository = listingCaseRepository;
         _auditLog = auditLog;
@@ -32,6 +34,7 @@ public class ListingCaseService : IListingCaseService
         _mapper = mapper;
         _logger = logger;
         _paginationValidator = paginationValidator;
+        _updateValidator = updateValidator;
     }
 
     public async Task<ListingCaseResponseDto> CreateAsync(string userId, CreateListingCaseRequestDto dto)
@@ -113,6 +116,28 @@ public class ListingCaseService : IListingCaseService
             PageSize = query.PageSize,
             TotalCount = totalCount
         };
+    }
+
+    public async Task<ListingCaseResponseDto> UpdateAsync(int id, string userId, UpdateListingCaseRequestDto dto)
+    {
+        var validation = await _updateValidator.ValidateAsync(dto);
+        if (!validation.IsValid)
+        {
+            throw new BadRequestException(string.Join(" ", validation.Errors.Select(e => e.ErrorMessage)));
+        }
+
+        var listingCase = await _listingCaseRepository.GetByIdAsync(id);
+        if (listingCase is null || listingCase.UserId != userId)
+        {
+            throw new NotFoundException($"Listing case {id} not found.");
+        }
+
+        _mapper.Map(dto, listingCase);
+
+        await _listingCaseRepository.SaveChangesAsync();
+        await LogCaseHistoryAsync(id, userId, "Updated");
+
+        return _mapper.Map<ListingCaseResponseDto>(listingCase);
     }
 
 }

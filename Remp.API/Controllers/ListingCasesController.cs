@@ -67,5 +67,19 @@ public class ListingCasesController : ControllerBase
         return Ok(response);
     }
 
+    [HttpPut("{id:int}")]
+    [Authorize(Roles = "PhotographyCompany")]
+    public async Task<IActionResult> Update(int id, [FromBody] UpdateListingCaseRequestDto dto)
+    {
+        var data = await _listingCaseService.UpdateAsync(id, CurrentUserId, dto);
+        var response = new ApiResponse<ListingCaseResponseDto>
+        {
+            Success = true,
+            Message = "Listing case updated.",
+            Data = data
+        };
+        return Ok(response);
+    }
+
 }
 
