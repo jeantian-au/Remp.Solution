@@ -10,11 +10,17 @@ using Remp.Service.DTOs;
 using Remp.Service.Interfaces;
 using Remp.Common.Pagination;
 using Microsoft.EntityFrameworkCore;
+using System.Data;
 
 namespace Remp.Service.Services;
 
 public class ListingCaseService : IListingCaseService
 {
+    private static readonly Dictionary<ListingCaseStatus, ListingCaseStatus> AllowedNextStatus = new()
+    {
+        [ListingCaseStatus.Created] = ListingCaseStatus.Pending,
+        [ListingCaseStatus.Pending] = ListingCaseStatus.Delivered,
+    };
     private readonly IListingCaseRepository _listingCaseRepository;
     private readonly IAuditLogRepository _auditLog;
     private readonly IValidator<CreateListingCaseRequestDto> _createValidator;
@@ -22,11 +28,13 @@ public class ListingCaseService : IListingCaseService
     private readonly ILogger<ListingCaseService> _logger;
     private readonly IValidator<PaginationQuery> _paginationValidator;
     private readonly IValidator<UpdateListingCaseRequestDto> _updateValidator;
+    private readonly IValidator<UpdateListingCaseStatusRequestDto> _statusValidator;
 
     public ListingCaseService(IListingCaseRepository listingCaseRepository, IAuditLogRepository auditLog,
         IValidator<CreateListingCaseRequestDto> createValidator, IMapper mapper,
         ILogger<ListingCaseService> logger, IValidator<PaginationQuery> paginationValidator,
-        IValidator<UpdateListingCaseRequestDto> updateValidator)
+        IValidator<UpdateListingCaseRequestDto> updateValidator,
+        IValidator<UpdateListingCaseStatusRequestDto> statusValidator)
     {
         _listingCaseRepository = listingCaseRepository;
         _auditLog = auditLog;
@@ -35,6 +43,7 @@ public class ListingCaseService : IListingCaseService
         _logger = logger;
         _paginationValidator = paginationValidator;
         _updateValidator = updateValidator;
+        _statusValidator = statusValidator;
     }
 
     public async Task<ListingCaseResponseDto> CreateAsync(string userId, CreateListingCaseRequestDto dto)
@@ -155,6 +164,33 @@ public class ListingCaseService : IListingCaseService
         }
         await _listingCaseRepository.SaveChangesAsync();
         await LogCaseHistoryAsync(id, userId, "Deleted");
+    }
+
+    public async Task<ListingCaseResponseDto> UpdateStatusAsync(int id, string userId, UpdateListingCaseStatusRequestDto dto)
+    {
+        var validation = await _statusValidator.ValidateAsync(dto);
+        if (!validation.IsValid)
+        {
+            throw new BadRequestException(string.Join(" ", validation.Errors.Select(e => e.ErrorMessage)));
+        }
+
+        var listingCase = await _listingCaseRepository.GetByIdAsync(id);
+        if (listingCase is null || listingCase.UserId != userId)
+        {
+            throw new NotFoundException($"Listing case {id} not found.");
+        }
+
+        var currentStatus = listingCase.ListingCaseStatus;
+        if (!AllowedNextStatus.TryGetValue(currentStatus, out var nextStatus) || nextStatus != dto.Status)
+        {
+            throw new BadRequestException($"Cannot change status from {currentStatus} to {dto.Status}.");
+        }
+
+        listingCase.ListingCaseStatus = dto.Status;
+        await _listingCaseRepository.SaveChangesAsync();
+
+        await LogCaseHistoryAsync(id, userId, "StatusChanged", $"{currentStatus} -> {dto.Status}");
+        return _mapper.Map<ListingCaseResponseDto>(listingCase);
     }
 
 }
