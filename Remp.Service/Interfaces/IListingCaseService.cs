@@ -8,4 +8,5 @@ public interface IListingCaseService
     Task<ListingCaseResponseDto> CreateAsync(string userId, CreateListingCaseRequestDto dto);
     Task<ListingCaseDetailsResponseDto> GetByIdAsync(int id, string userId, string role);
     Task<PagedResult<ListingCaseResponseDto>> GetListAsync(PaginationQuery query, string userId, string role);
+    Task<ListingCaseResponseDto> UpdateAsync(int id, string userId, UpdateListingCaseRequestDto dto);
 }
