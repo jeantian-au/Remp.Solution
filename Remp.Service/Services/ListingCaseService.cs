@@ -26,13 +26,13 @@ public class ListingCaseService : IListingCaseService
     private readonly IValidator<CreateListingCaseRequestDto> _createValidator;
     private readonly IMapper _mapper;
     private readonly ILogger<ListingCaseService> _logger;
-    private readonly IValidator<PaginationQuery> _paginationValidator;
+    private readonly IValidator<ListingCaseQuery> _queryValidator;
     private readonly IValidator<UpdateListingCaseRequestDto> _updateValidator;
     private readonly IValidator<UpdateListingCaseStatusRequestDto> _statusValidator;
 
     public ListingCaseService(IListingCaseRepository listingCaseRepository, IAuditLogRepository auditLog,
         IValidator<CreateListingCaseRequestDto> createValidator, IMapper mapper,
-        ILogger<ListingCaseService> logger, IValidator<PaginationQuery> paginationValidator,
+        ILogger<ListingCaseService> logger, IValidator<ListingCaseQuery> queryValidator,
         IValidator<UpdateListingCaseRequestDto> updateValidator,
         IValidator<UpdateListingCaseStatusRequestDto> statusValidator)
     {
@@ -41,7 +41,7 @@ public class ListingCaseService : IListingCaseService
         _createValidator = createValidator;
         _mapper = mapper;
         _logger = logger;
-        _paginationValidator = paginationValidator;
+        _queryValidator = queryValidator;
         _updateValidator = updateValidator;
         _statusValidator = statusValidator;
     }
@@ -98,9 +98,9 @@ public class ListingCaseService : IListingCaseService
         }
     }
 
-    public async Task<PagedResult<ListingCaseResponseDto>> GetListAsync(PaginationQuery query, string userId, string role)
+    public async Task<PagedResult<ListingCaseResponseDto>> GetListAsync(ListingCaseQuery query, string userId, string role)
     {
-        var validation = await _paginationValidator.ValidateAsync(query);
+        var validation = await _queryValidator.ValidateAsync(query);
         if (!validation.IsValid)
         {
             throw new BadRequestException(string.Join(" ", validation.Errors.Select(e => e.ErrorMessage)));
@@ -109,6 +109,15 @@ public class ListingCaseService : IListingCaseService
         listings = role == "PhotographyCompany"
             ? listings.Where(l => l.UserId == userId)
             : listings.Where(l => l.AgentListingCases.Any(a => a.AgentId == userId));
+
+        if (query.Status.HasValue)
+        {
+            listings = listings.Where(l => l.ListingCaseStatus == query.Status.Value);
+        }
+        if (query.PropertyType.HasValue)
+        {
+            listings = listings.Where(l => l.PropertyType == query.PropertyType.Value);
+        }
 
         var totalCount = await listings.CountAsync();
         var pageItems = await listings

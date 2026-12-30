@@ -55,7 +55,7 @@ public class ListingCasesController : ControllerBase
 
     [HttpGet]
     [Authorize(Roles = "PhotographyCompany,Agent")]
-    public async Task<IActionResult> GetList([FromQuery] PaginationQuery query)
+    public async Task<IActionResult> GetList([FromQuery] ListingCaseQuery query)
     {
         var data = await _listingCaseService.GetListAsync(query, CurrentUserId, CurrentRole);
         var response = new ApiResponse<PagedResult<ListingCaseResponseDto>>
