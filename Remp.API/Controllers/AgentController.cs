@@ -49,5 +49,17 @@ namespace Remp.API.Controllers
             };
             return Ok(response);
         }
+
+        [HttpPost("{agentId}/company")]
+        public async Task<IActionResult> AddToCompany(string agentId)
+        {
+            await _agentService.AddToCompanyAsync(CurrentUserId, agentId);
+            var response = new ApiResponse<object>
+            {
+                Success = true,
+                Message = "Agent added to your company."
+            };
+            return StatusCode(StatusCodes.Status201Created, response);
+        }
     }
 }

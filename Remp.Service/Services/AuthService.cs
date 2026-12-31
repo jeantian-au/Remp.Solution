@@ -6,7 +6,6 @@ using Remp.Service.Interfaces;
 using Remp.Models.Entities;
 using Remp.Common.Exceptions;
 using Remp.Repository.Interfaces;
-using DnsClient.Internal;
 using Remp.DataAccess.Collections;
 using Microsoft.Extensions.Logging;
 using System.Security.Cryptography;
@@ -22,7 +21,7 @@ public class AuthService : IAuthService
     private readonly IMapper _mapper;
     private readonly ITokenService _tokenService;
     private readonly IAuditLogRepository _auditLog;
-    private readonly ILogger<AuthService> _Logger;
+    private readonly ILogger<AuthService> _logger;
 
     public AuthService(UserManager<User> userManager, IValidator<RegisterRequestDto> registerValidator,
                     IMapper mapper, IValidator<LoginRequestDto> loginValidator,
@@ -39,7 +38,7 @@ public class AuthService : IAuthService
         _tokenService = tokenService;
         _mapper = mapper;
         _auditLog = auditLog;
-        _Logger = logger;
+        _logger = logger;
     }
 
     public async Task<RegisterResponseDto> RegisterAsync(RegisterRequestDto dto)
@@ -99,7 +98,7 @@ public class AuthService : IAuthService
         }
         catch (Exception ex)
         {
-            _Logger.LogWarning(ex, "Failed to write audit log for {Action}", action);
+            _logger.LogWarning(ex, "Failed to write audit log for {Action}", action);
         }
     }
 
@@ -186,7 +185,7 @@ public class AuthService : IAuthService
         var password = GeneratePassword();
         var user = await CreateAgentAccountAsync(dto.Email, dto.FirstName, dto.LastName, dto.CompanyName, password);
 
-        _Logger.LogInformation("[DEV ONLY] Login details for {Email}: password {Password}", user.Email, password);
+        _logger.LogInformation("[DEV ONLY] Login details for {Email}: password {Password}", user.Email, password);
 
         await LogActivityAsync(user.Id, user.Email!, "AgentCreated", $"Created by company {companyId}");
 
