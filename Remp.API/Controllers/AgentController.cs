@@ -1,0 +1,38 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Remp.Common.Exceptions;
+using Remp.Common.Responses;
+using Remp.Service.DTOs;
+using Remp.Service.Interfaces;
+
+namespace Remp.API.Controllers
+{
+    [Route("api/agents")]
+    [ApiController]
+    [Authorize(Roles = "PhotographyCompany")]
+    public class AgentController : ControllerBase
+    {
+        private readonly IAuthService _authService;
+        private string CurrentUserId =>
+            User.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new UnauthorizedException("Invalid token.");
+
+        public AgentController(IAuthService authService)
+        {
+            _authService = authService;
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> Create([FromBody] CreateAgentRequestDto dto)
+        {
+            var data = await _authService.RegisterByCompanyAsync(CurrentUserId, dto);
+            var response = new ApiResponse<RegisterResponseDto>
+            {
+                Success = true,
+                Message = "Agent account created. Login details have been sent to the agent's email.",
+                Data = data
+            };
+            return StatusCode(StatusCodes.Status201Created, response);
+        }
+    }
+}
