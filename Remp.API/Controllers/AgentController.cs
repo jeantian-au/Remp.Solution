@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Remp.Common.Exceptions;
+using Remp.Common.Pagination;
 using Remp.Common.Responses;
 using Remp.Service.DTOs;
 using Remp.Service.Interfaces;
@@ -60,6 +61,19 @@ namespace Remp.API.Controllers
                 Message = "Agent added to your company."
             };
             return StatusCode(StatusCodes.Status201Created, response);
+        }
+
+        [HttpGet("Company")]
+        public async Task<IActionResult> GetCompanyAgents([FromQuery] PaginationQuery query)
+        {
+            var result = await _agentService.GetCompanyAgentsAsync(CurrentUserId, query);
+            var response = new ApiResponse<PagedResult<AgentSummaryResponseDto>>
+            {
+                Success = true,
+                Message = "Agents retrieved.",
+                Data = result
+            };
+            return Ok(response);
         }
     }
 }

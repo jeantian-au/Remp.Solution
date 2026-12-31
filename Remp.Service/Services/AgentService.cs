@@ -8,6 +8,9 @@ using Remp.Service.DTOs;
 using Remp.Service.Interfaces;
 using Remp.DataAccess.Collections;
 using Microsoft.Extensions.Logging;
+using FluentValidation;
+using Remp.Common.Pagination;
+using Remp.Repository.Repositories;
 
 namespace Remp.Service.Services;
 
@@ -18,15 +21,17 @@ public class AgentService : IAgentService
     private readonly IAgentRepository _agentRepository;
     private readonly IAuditLogRepository _auditLogRepository;
     private readonly ILogger<AgentService> _logger;
+    private readonly IValidator<PaginationQuery> _paginationValidator;
 
     public AgentService(UserManager<User> userManager, IMapper mapper, IAgentRepository agentRepository,
-        IAuditLogRepository auditLogRepository, ILogger<AgentService> logger)
+        IAuditLogRepository auditLogRepository, ILogger<AgentService> logger, IValidator<PaginationQuery> paginationValidator)
     {
         _userManager = userManager;
         _mapper = mapper;
         _agentRepository = agentRepository;
         _auditLogRepository = auditLogRepository;
         _logger = logger;
+        _paginationValidator = paginationValidator;
     }
 
     public async Task<UserProfileResponseDto> FindByEmailAsync(string email)
@@ -91,5 +96,33 @@ public class AgentService : IAgentService
         {
             _logger.LogWarning(ex, "Failed to write audit log for {Action}", action);
         }
+    }
+
+    public async Task<PagedResult<AgentSummaryResponseDto>> GetCompanyAgentsAsync(string companyId, PaginationQuery query)
+    {
+        var validation = await _paginationValidator.ValidateAsync(query);
+        if (!validation.IsValid)
+        {
+            throw new BadRequestException(string.Join(" ", validation.Errors.Select(e => e.ErrorMessage)));
+        }
+
+        var agents = _agentRepository.QueryByCompany(companyId);
+
+        var totalCount = await agents.CountAsync();
+        var pageItems = await agents
+            .OrderBy(a => a.AgentLastName)
+            .ThenBy(a => a.Id)
+            .Skip((query.Page - 1) * query.PageSize)
+            .Take(query.PageSize)
+            .ToListAsync();
+
+        return new PagedResult<AgentSummaryResponseDto>
+        {
+            Items = _mapper.Map<List<AgentSummaryResponseDto>>(pageItems),
+            Page = query.Page,
+            PageSize = query.PageSize,
+            TotalCount = totalCount
+        };
+
     }
 }
