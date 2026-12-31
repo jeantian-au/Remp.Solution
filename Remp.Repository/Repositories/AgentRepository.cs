@@ -21,4 +21,10 @@ public class AgentRepository : IAgentRepository
 
     public Task SaveChangesAsync() =>
         _context.SaveChangesAsync();
+
+    public IQueryable<Agent> QueryByCompany(string companyId) =>
+        _context.AgentPhotographyCompanies
+            .Where(x => x.PhotographyCompanyId == companyId)
+            .Select(x => x.Agent)
+            .Where(a => !a.User.IsDeleted);
 }
