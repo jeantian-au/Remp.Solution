@@ -110,9 +110,11 @@ builder.Services.AddSingleton(sp =>
 builder.Services.AddScoped<IAuditLogRepository, AuditLogRepository>();
 builder.Services.AddScoped<IListingCaseRepository, ListingCaseRepository>();
 builder.Services.AddScoped<IListingCaseService, ListingCaseService>();
+builder.Services.AddScoped<IAgentService, AgentService>();
 
 builder.Services.AddValidatorsFromAssemblyContaining<RegisterRequestDtoValidator>();
 builder.Services.AddAutoMapper(cfg => { }, typeof(AuthMappingProfile));
+
 
 var app = builder.Build();
 
