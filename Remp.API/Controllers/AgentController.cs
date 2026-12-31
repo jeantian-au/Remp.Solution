@@ -14,12 +14,14 @@ namespace Remp.API.Controllers
     public class AgentController : ControllerBase
     {
         private readonly IAuthService _authService;
+        private readonly IAgentService _agentService;
         private string CurrentUserId =>
             User.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new UnauthorizedException("Invalid token.");
 
-        public AgentController(IAuthService authService)
+        public AgentController(IAuthService authService, IAgentService agentService)
         {
             _authService = authService;
+            _agentService = agentService;
         }
 
         [HttpPost]
@@ -33,6 +35,19 @@ namespace Remp.API.Controllers
                 Data = data
             };
             return StatusCode(StatusCodes.Status201Created, response);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> FindByEmail([FromQuery] string email)
+        {
+            var data = await _agentService.FindByEmailAsync(email);
+            var response = new ApiResponse<UserProfileResponseDto>
+            {
+                Success = true,
+                Message = "Agent found.",
+                Data = data
+            };
+            return Ok(response);
         }
     }
 }
