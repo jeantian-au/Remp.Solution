@@ -3,8 +3,11 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Remp.Common.Exceptions;
 using Remp.Models.Entities;
+using Remp.Repository.Interfaces;
 using Remp.Service.DTOs;
 using Remp.Service.Interfaces;
+using Remp.DataAccess.Collections;
+using Microsoft.Extensions.Logging;
 
 namespace Remp.Service.Services;
 
@@ -12,11 +15,18 @@ public class AgentService : IAgentService
 {
     private readonly UserManager<User> _userManager;
     private readonly IMapper _mapper;
+    private readonly IAgentRepository _agentRepository;
+    private readonly IAuditLogRepository _auditLogRepository;
+    private readonly ILogger<AgentService> _logger;
 
-    public AgentService(UserManager<User> userManager, IMapper mapper)
+    public AgentService(UserManager<User> userManager, IMapper mapper, IAgentRepository agentRepository,
+        IAuditLogRepository auditLogRepository, ILogger<AgentService> logger)
     {
         _userManager = userManager;
         _mapper = mapper;
+        _agentRepository = agentRepository;
+        _auditLogRepository = auditLogRepository;
+        _logger = logger;
     }
 
     public async Task<UserProfileResponseDto> FindByEmailAsync(string email)
@@ -41,5 +51,45 @@ public class AgentService : IAgentService
         return result;
 
 
+    }
+
+    public async Task AddToCompanyAsync(string companyId, string agentId)
+    {
+        var user = await _userManager.FindByIdAsync(agentId);
+        if (user is null || user.IsDeleted || !await _userManager.IsInRoleAsync(user, "Agent"))
+        {
+            throw new NotFoundException("Agent not found.");
+        }
+
+        if (await _agentRepository.IsInCompanyAsync(agentId, companyId))
+        {
+            throw new BadRequestException("Agent is already in your company.");
+        }
+
+        await _agentRepository.AddToCompanyAsync(new AgentPhotographyCompany
+        {
+            AgentId = agentId,
+            PhotographyCompanyId = companyId
+        });
+        await _agentRepository.SaveChangesAsync();
+        await LogActivityAsync(user.Id, user.Email!, "AddedToCompany", $"Added by company {companyId}");
+    }
+
+    private async Task LogActivityAsync(string? userId, string email, string action, string? detail = null)
+    {
+        try
+        {
+            await _auditLogRepository.LogUserActivityAsync(new UserActivityLog
+            {
+                UserId = userId,
+                Email = email,
+                Action = action,
+                Detail = detail
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to write audit log for {Action}", action);
+        }
     }
 }
