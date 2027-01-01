@@ -10,7 +10,7 @@ using Remp.Service.DTOs;
 using Remp.Service.Interfaces;
 using Remp.Common.Pagination;
 using Microsoft.EntityFrameworkCore;
-using System.Data;
+using Microsoft.AspNetCore.Identity;
 
 namespace Remp.Service.Services;
 
@@ -29,12 +29,15 @@ public class ListingCaseService : IListingCaseService
     private readonly IValidator<ListingCaseQuery> _queryValidator;
     private readonly IValidator<UpdateListingCaseRequestDto> _updateValidator;
     private readonly IValidator<UpdateListingCaseStatusRequestDto> _statusValidator;
+    private readonly IAgentRepository _agentRepository;
+    private readonly UserManager<User> _userManager;
 
     public ListingCaseService(IListingCaseRepository listingCaseRepository, IAuditLogRepository auditLog,
         IValidator<CreateListingCaseRequestDto> createValidator, IMapper mapper,
         ILogger<ListingCaseService> logger, IValidator<ListingCaseQuery> queryValidator,
         IValidator<UpdateListingCaseRequestDto> updateValidator,
-        IValidator<UpdateListingCaseStatusRequestDto> statusValidator)
+        IValidator<UpdateListingCaseStatusRequestDto> statusValidator, IAgentRepository agentRepository,
+        UserManager<User> userManager)
     {
         _listingCaseRepository = listingCaseRepository;
         _auditLog = auditLog;
@@ -44,6 +47,8 @@ public class ListingCaseService : IListingCaseService
         _queryValidator = queryValidator;
         _updateValidator = updateValidator;
         _statusValidator = statusValidator;
+        _agentRepository = agentRepository;
+        _userManager = userManager;
     }
 
     public async Task<ListingCaseResponseDto> CreateAsync(string userId, CreateListingCaseRequestDto dto)
@@ -202,4 +207,35 @@ public class ListingCaseService : IListingCaseService
         return _mapper.Map<ListingCaseResponseDto>(listingCase);
     }
 
+    public async Task AssignAgentAsync(int id, string companyId, string agentId)
+    {
+        var listingCase = await _listingCaseRepository.GetDetailsByIdAsync(id);
+        if (listingCase is null || listingCase.UserId != companyId)
+        {
+            throw new NotFoundException($"Listing case {id} not found.");
+        }
+        var user = await _userManager.FindByIdAsync(agentId);
+        if (user is null || user.IsDeleted || !await _userManager.IsInRoleAsync(user, "Agent"))
+        {
+            throw new NotFoundException("Agent not found.");
+        }
+
+        if (!await _agentRepository.IsInCompanyAsync(agentId, companyId))
+        {
+            throw new BadRequestException("Agent is not in your company.");
+        }
+
+        if (listingCase.AgentListingCases.Any(a => a.AgentId == agentId))
+        {
+            throw new BadRequestException("Agent is already assigned to this listing.");
+        }
+
+        listingCase.AgentListingCases.Add(new AgentListingCase
+        {
+            AgentId = agentId,
+            ListingCaseId = id
+        });
+        await _listingCaseRepository.SaveChangesAsync();
+        await LogCaseHistoryAsync(id, companyId, "AgentAssigned", $"Agent {agentId}");
+    }
 }

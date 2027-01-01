@@ -108,5 +108,18 @@ public class ListingCasesController : ControllerBase
         return Ok(response);
     }
 
+    [HttpPost("{id:int}/agents/{agentId}")]
+    [Authorize(Roles = "PhotographyCompany")]
+    public async Task<IActionResult> AssignAgent(int id, string agentId)
+    {
+        await _listingCaseService.AssignAgentAsync(id, CurrentUserId, agentId);
+        var response = new ApiResponse<object>
+        {
+            Success = true,
+            Message = "Agent assigned to listing."
+        };
+        return StatusCode(StatusCodes.Status201Created, response);
+    }
+
 }
 
