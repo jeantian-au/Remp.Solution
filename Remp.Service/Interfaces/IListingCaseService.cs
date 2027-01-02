@@ -12,4 +12,6 @@ public interface IListingCaseService
     Task DeleteAsync(int id, string userId);
     Task<ListingCaseResponseDto> UpdateStatusAsync(int id, string userId, UpdateListingCaseStatusRequestDto dto);
     Task AssignAgentAsync(int id, string companyId, string agentId);
+    Task<CaseContactResponseDto> AddContactAsync(int di, string agentId, CreateCaseContactRequestDto dto);
+    Task<List<CaseContactResponseDto>> GetContactsAsync(int id, string useId, string role);
 }

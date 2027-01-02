@@ -22,5 +22,8 @@ public class ListingCaseMappingProfile : Profile
             .ForMember(d => d.Agents, o => o.MapFrom(s => s.AgentListingCases));
 
         CreateMap<UpdateListingCaseRequestDto, ListingCase>();
+
+        CreateMap<CreateCaseContactRequestDto, CaseContact>();
+        CreateMap<CaseContact, CaseContactResponseDto>();
     }
 }

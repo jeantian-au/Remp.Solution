@@ -121,5 +121,31 @@ public class ListingCasesController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, response);
     }
 
+    [HttpPost("{id:int}/contacts")]
+    [Authorize(Roles = "Agent")]
+    public async Task<IActionResult> AddContact(int id, [FromBody] CreateCaseContactRequestDto dto)
+    {
+        var data = await _listingCaseService.AddContactAsync(id, CurrentUserId, dto);
+        var response = new ApiResponse<CaseContactResponseDto>
+        {
+            Success = true,
+            Message = "Contact added.",
+            Data = data
+        };
+        return StatusCode(StatusCodes.Status201Created, response);
+    }
+
+    [HttpGet("{id:int}/contacts")]
+    public async Task<IActionResult> GetContacts(int id)
+    {
+        var data = await _listingCaseService.GetContactsAsync(id, CurrentUserId, CurrentRole);
+        var response = new ApiResponse<List<CaseContactResponseDto>>
+        {
+            Success = true,
+            Message = "Contacts retrieved.",
+            Data = data
+        };
+        return Ok(response);
+    }
 }
 

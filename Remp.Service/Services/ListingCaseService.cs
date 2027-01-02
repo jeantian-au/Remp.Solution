@@ -29,13 +29,14 @@ public class ListingCaseService : IListingCaseService
     private readonly IValidator<ListingCaseQuery> _queryValidator;
     private readonly IValidator<UpdateListingCaseRequestDto> _updateValidator;
     private readonly IValidator<UpdateListingCaseStatusRequestDto> _statusValidator;
+    private readonly IValidator<CreateCaseContactRequestDto> _contactValidator;
     private readonly IAgentRepository _agentRepository;
     private readonly UserManager<User> _userManager;
 
     public ListingCaseService(IListingCaseRepository listingCaseRepository, IAuditLogRepository auditLog,
         IValidator<CreateListingCaseRequestDto> createValidator, IMapper mapper,
         ILogger<ListingCaseService> logger, IValidator<ListingCaseQuery> queryValidator,
-        IValidator<UpdateListingCaseRequestDto> updateValidator,
+        IValidator<UpdateListingCaseRequestDto> updateValidator, IValidator<CreateCaseContactRequestDto> contactValidator,
         IValidator<UpdateListingCaseStatusRequestDto> statusValidator, IAgentRepository agentRepository,
         UserManager<User> userManager)
     {
@@ -47,6 +48,7 @@ public class ListingCaseService : IListingCaseService
         _queryValidator = queryValidator;
         _updateValidator = updateValidator;
         _statusValidator = statusValidator;
+        _contactValidator = contactValidator;
         _agentRepository = agentRepository;
         _userManager = userManager;
     }
@@ -237,5 +239,35 @@ public class ListingCaseService : IListingCaseService
         });
         await _listingCaseRepository.SaveChangesAsync();
         await LogCaseHistoryAsync(id, companyId, "AgentAssigned", $"Agent {agentId}");
+    }
+
+    public async Task<CaseContactResponseDto> AddContactAsync(int id, string agentId, CreateCaseContactRequestDto dto)
+    {
+        var validation = await _contactValidator.ValidateAsync(dto);
+        if (!validation.IsValid)
+        {
+            throw new BadRequestException(string.Join(" ", validation.Errors.Select(e => e.ErrorMessage)));
+        }
+        var listingCase = await _listingCaseRepository.GetDetailsByIdAsync(id);
+        if (listingCase is null || !listingCase.AgentListingCases.Any(a => a.AgentId == agentId))
+        {
+            throw new NotFoundException($"Listing case {id} not found.");
+        }
+        var contact = _mapper.Map<CaseContact>(dto);
+        listingCase.CaseContacts.Add(contact);
+        await _listingCaseRepository.SaveChangesAsync();
+
+        await LogCaseHistoryAsync(id, agentId, "ContactAdded", $"{contact.FirstName} {contact.LastName}");
+        return _mapper.Map<CaseContactResponseDto>(contact);
+    }
+
+    public async Task<List<CaseContactResponseDto>> GetContactsAsync(int id, string userId, string role)
+    {
+        var listingCase = await _listingCaseRepository.GetDetailsByIdAsync(id);
+        if (listingCase is null || !CanView(listingCase, userId, role))
+        {
+            throw new NotFoundException($"Listing case {id} not found.");
+        }
+        return _mapper.Map<List<CaseContactResponseDto>>(listingCase.CaseContacts);
     }
 }

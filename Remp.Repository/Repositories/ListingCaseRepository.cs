@@ -28,6 +28,7 @@ public class ListingCaseRepository : IListingCaseRepository
         _context.ListingCases
             .Include(l => l.MediaAssets.Where(m => !m.IsDeleted))
             .Include(l => l.AgentListingCases).ThenInclude(a => a.Agent)
+            .Include(l => l.CaseContacts)
             .FirstOrDefaultAsync(l => l.Id == id && !l.IsDeleted);
 
 }
