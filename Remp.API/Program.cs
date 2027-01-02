@@ -16,6 +16,7 @@ using Microsoft.OpenApi;
 using MongoDB.Driver;
 using Remp.Repository.Interfaces;
 using Remp.Repository.Repositories;
+using Azure.Storage.Blobs;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -112,6 +113,19 @@ builder.Services.AddScoped<IListingCaseRepository, ListingCaseRepository>();
 builder.Services.AddScoped<IListingCaseService, ListingCaseService>();
 builder.Services.AddScoped<IAgentService, AgentService>();
 builder.Services.AddScoped<IAgentRepository, AgentRepository>();
+
+builder.Services.AddSingleton(_ =>
+    new BlobServiceClient(builder.Configuration.GetConnectionString("BlobStorage")));
+
+builder.Services.AddSingleton(sp =>
+{
+    var container = sp.GetRequiredService<BlobServiceClient>()
+        .GetBlobContainerClient(builder.Configuration["BlobStorage:ContainerName"]);
+    container.CreateIfNotExists();
+    return container;
+});
+
+builder.Services.AddScoped<IBlobStorage, BlobStorage>();
 
 builder.Services.AddValidatorsFromAssemblyContaining<RegisterRequestDtoValidator>();
 builder.Services.AddAutoMapper(cfg => { }, typeof(AuthMappingProfile));
